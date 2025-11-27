@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Coded Sorting Station - Engineering Project</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+/* Chosen Palette: Slate/Blue/Green/Red (Industrial Automation Theme) */
+/* Application Structure Plan: Dashboard approach with a two-column main layout. The left column provides HMI Controls (input/interaction), and the right column features a dynamic Visualization/Simulation of the plant (output/feedback). This structure prioritizes interactive feedback and separation of control (inputs) from process (outputs), which is logical for an automation system. The detailed PLC logic is presented below in a tiled 2x2 grid for exploration. */
+/* Visualization & Content Choices: Plant Visualization (Interactive HTML/CSS/JS): Displays real-time simulation of part movement, blade actuation, and sorter activation based on user clicks, providing immediate feedback on the control logic. Logic Segments (Detailed Text/HTML): Replaced image-based Ladder diagrams with structured text analysis using bold emphasis and lists to explain function and I/O references, improving readability and searchability. Used simple HTML/CSS for control panel lights and buttons. CONFIRMING: NO SVG graphics used. NO Mermaid JS used. */
+        body { font-family: 'Roboto', sans-serif; background-color: #F3F4F6; color: #1F2937; }
+        
+        /* Specific styles for the conveyor simulation */
+        .conveyor-belt { background-image: repeating-linear-gradient(90deg, #374151 0px, #374151 10px, #4B5563 10px, #4B5563 20px); animation: moveBelt 1s linear infinite; }
+        .conveyor-belt.stopped { animation: none; }
+        @keyframes moveBelt { from { background-position: 0 0; } to { background-position: 20px 0; } }
+        
+        /* Indicator lights */
+        .indicator-light { box-shadow: 0 0 10px rgba(0,0,0,0.2); transition: background-color 0.2s, box-shadow 0.2s; }
+        .indicator-light.on-green { background-color: #22C55E; box-shadow: 0 0 15px #22C55E; }
+        .indicator-light.on-red { background-color: #EF4444; box-shadow: 0 0 15px #EF4444; }
+        .indicator-light.on-yellow { background-color: #EAB308; box-shadow: 0 0 15px #EAB308; }
+        
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Header Section -->
+    <header class="bg-slate-800 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-6">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div>
+                    <h1 class="text-3xl font-bold tracking-tight">Color Coded Sorting Station</h1>
+                    <p class="text-slate-400 mt-1">Industrial Automation Project | TIA Portal & Factory I/O</p>
+                </div>
+                <!-- Updated Authors Section -->
+                <div class="mt-4 md:mt-0 text-right text-sm text-slate-300">
+                    <p class="font-semibold">Victor Marcelo Robles Aguilar</p>
+                    <p class="font-semibold">Iran Stephanie Tronco</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow container mx-auto px-4 py-8 space-y-8">
+
+        <!-- INTRO & PURPOSE -->
+        <section class="bg-white rounded-xl shadow-md p-6 border-l-4 border-blue-600">
+            <h2 class="text-2xl font-bold text-slate-800 mb-4">Project Overview</h2>
+            <p class="text-gray-600 leading-relaxed mb-4">
+                This automated system is a <strong>workstation designed to separate and organize materials</strong> based on a predetermined color code. 
+                The objective is to improve productivity, reduce human errors, and increase safety in logistics or manufacturing processes.
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4 text-center">
+                <div class="bg-green-50 p-4 rounded-lg border border-green-200">
+                    <div class="text-green-600 font-bold text-lg">Tray 1: GREEN</div>
+                    <p class="text-xs text-gray-500 mt-1">Sensor Code: 3</p>
+                </div>
+                <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                    <div class="text-blue-600 font-bold text-lg">Tray 2: BLUE</div>
+                    <p class="text-xs text-gray-500 mt-1">Sensor Code: 6</p>
+                </div>
+                <div class="bg-gray-100 p-4 rounded-lg border border-gray-300">
+                    <div class="text-gray-600 font-bold text-lg">Tray 3: GREY</div>
+                    <p class="text-xs text-gray-500 mt-1">Sensor Code: 7</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- DASHBOARD & SIMULATION (HMI) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left: HMI Control Panel -->
+            <div class="lg:col-span-4 bg-slate-900 rounded-xl shadow-xl p-6 text-white border-2 border-slate-700">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-slate-200">HMI: Control Panel</h3>
+                    <div class="text-xs bg-slate-800 px-2 py-1 rounded border border-slate-600">Mode: <span id="mode-display" class="text-green-400 font-mono">MANUAL</span></div>
+                </div>
+
+                <!-- Simulation Controls -->
+                <div class="space-y-4 mb-8">
+                    <div class="flex items-center justify-between bg-slate-800 p-3 rounded-lg">
+                        <span class="font-mono text-green-400 text-lg">START</span>
+                        <button id="btn-start" class="w-12 h-12 rounded-full bg-green-700 hover:bg-green-500 border-2 border-green-900 shadow-lg active:scale-95 transition-all focus:outline-none"></button>
+                        <div id="light-start" class="w-6 h-6 rounded-full bg-green-900 indicator-light"></div>
+                    </div>
+                    
+                    <div class="flex items-center justify-between bg-slate-800 p-3 rounded-lg">
+                        <span class="font-mono text-red-400 text-lg">STOP</span>
+                        <button id="btn-stop" class="w-12 h-12 rounded-full bg-red-700 hover:bg-red-500 border-2 border-red-900 shadow-lg active:scale-95 transition-all focus:outline-none"></button>
+                        <div id="light-stop" class="w-6 h-6 rounded-full bg-red-900 indicator-light"></div>
+                    </div>
+
+                    <div class="flex items-center justify-between bg-slate-800 p-3 rounded-lg">
+                        <span class="font-mono text-yellow-400 text-lg">RESET</span>
+                        <button id="btn-reset" class="w-12 h-12 rounded-full bg-yellow-600 hover:bg-yellow-400 border-2 border-yellow-800 shadow-lg active:scale-95 transition-all focus:outline-none"></button>
+                        <div id="light-reset" class="w-6 h-6 rounded-full bg-yellow-900 indicator-light"></div>
+                    </div>
+                    
+                    <div class="mt-4 pt-4 border-t border-slate-700">
+                        <button id="btn-emergency" class="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded shadow-inner border border-red-800 tracking-wider">EMERGENCY STOP</button>
+                    </div>
+                </div>
+
+                <!-- Manual Item Spawn (Simulation Only) -->
+                <div class="bg-slate-800 p-4 rounded-lg">
+                    <h4 class="text-sm font-semibold text-slate-400 mb-3 uppercase tracking-wider">Simulation: Insert Part</h4>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="spawnItem('green')" class="py-2 bg-green-600 hover:bg-green-500 rounded text-xs font-bold">Green</button>
+                        <button onclick="spawnItem('blue')" class="py-2 bg-blue-600 hover:bg-blue-500 rounded text-xs font-bold">Blue</button>
+                        <button onclick="spawnItem('grey')" class="py-2 bg-gray-500 hover:bg-gray-400 rounded text-xs font-bold">Grey</button>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-2 text-center italic">*Requires system in START mode*</p>
+                    <div class="mt-4 pt-2 border-t border-slate-700 text-xs text-center text-slate-400">
+                         Total Count: <span id="total-count" class="font-mono">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Interactive Machine Visualization (Digital Twin) -->
+            <div class="lg:col-span-8 space-y-6">
+                
+                <!-- Machine View -->
+                <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200 relative overflow-hidden h-[500px]">
+                    <h3 class="text-lg font-bold text-gray-700 mb-2">HMI Visualization (Factory IO and TIA Portal)</h3>
+                    <p class="text-sm text-gray-500 mb-6">Observe the material flow. Sensors and actuators illuminate when active.</p>
+                    
+                    <!-- Visualization Area -->
+                    <div class="relative w-full h-80 bg-gray-100 rounded-lg border border-gray-300 overflow-hidden" id="machine-canvas">
+                        
+                        <!-- Main Entry Conveyor -->
+                        <div class="absolute top-1/2 left-0 w-full h-12 -mt-6 bg-gray-700 conveyor-belt stopped" id="conveyor-main"></div>
+                        
+                        <!-- Vision Sensor -->
+                        <div class="absolute top-1/2 left-1/4 -mt-16 flex flex-col items-center">
+                            <div class="w-4 h-12 bg-blue-500 rounded-t-sm z-10"></div>
+                            <div class="w-16 h-4 bg-blue-700 shadow-md"></div>
+                            <div id="sensor-vision-indicator" class="mt-2 text-[10px] font-mono bg-white px-1 border rounded opacity-50 transition-opacity"></div>
+                        </div>
+
+                        <!-- Stop Blade (Piston) -->
+                        <div class="absolute top-1/2 left-[30%] -mt-6 z-20">
+                            <div id="stop-blade" class="w-2 h-12 bg-red-600 transition-transform duration-300 transform -translate-y-full opacity-50"></div>
+                        </div>
+
+                        <!-- Sorter Stations (Ramps) -->
+                        <!-- Sorter 1 (Green) -->
+                        <div class="absolute top-1/2 left-[45%] w-24 h-32 transform translate-y-6 rotate-12 origin-top-left bg-gray-300 border-l-4 border-gray-400 opacity-50 transition-opacity" id="sorter-1">
+                            <div class="text-xs text-center mt-10 font-bold text-green-700">Green Tray</div>
+                        </div>
+                        
+                        <!-- Sorter 2 (Blue) -->
+                        <div class="absolute top-1/2 left-[65%] w-24 h-32 transform translate-y-6 rotate-12 origin-top-left bg-gray-300 border-l-4 border-gray-400 opacity-50 transition-opacity" id="sorter-2">
+                            <div class="text-xs text-center mt-10 font-bold text-blue-700">Blue Tray</div>
+                        </div>
+
+                        <!-- Sorter 3 (Grey - End of line) -->
+                         <div class="absolute top-1/2 right-0 w-24 h-32 transform translate-y-6 rotate-12 origin-top-left bg-gray-300 border-l-4 border-gray-400 opacity-50 transition-opacity" id="sorter-3">
+                            <div class="text-xs text-center mt-10 font-bold text-gray-700">Grey Tray</div>
+                        </div>
+
+                        <!-- Dynamic Item Container -->
+                        <div id="items-container" class="absolute inset-0 pointer-events-none"></div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TECHNICAL ANALYSIS: LOGIC DETAIL -->
+        <section class="bg-white rounded-xl shadow-md p-6">
+            <h2 class="text-2xl font-bold text-slate-800 mb-6 flex items-center border-b pb-4">
+                <span class="w-8 h-8 bg-blue-600 text-white rounded flex items-center justify-center text-sm mr-3 font-mono">S7</span>
+                Detailed Programming Logic Analysis (Ladder)
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                
+                <!-- Segment 1 -->
+                <div class="group border border-gray-200 rounded-lg p-5 hover:bg-blue-50 hover:border-blue-300 transition-all cursor-default relative overflow-hidden">
+                    <h3 class="font-bold text-blue-800 text-lg mb-2 flex items-center">
+                        <span class="w-6 h-6 rounded-full bg-blue-200 text-blue-800 flex items-center justify-center text-xs mr-2">1</span>
+                        Control Panel (Main)
+                    </h3>
+                    <p class="text-sm text-gray-600 mb-3 leading-relaxed">
+                        This segment establishes the master conditions for machine operation. It manages the status memories (Start/Stop) and prioritizes safety.
+                    </p>
+                    <ul class="text-xs text-gray-500 space-y-1 font-mono bg-gray-50 p-3 rounded border border-gray-200">
+                        <li><strong>Start (%I0.1):</strong> Only activates if there is no Emergency.</li>
+                        <li><strong>Stop (%I0.3):</strong> Cuts the Start latching.</li>
+                        <li><strong>Emergency (%I0.4):</strong> Immediately disables all movement outputs.</li>
+                    </ul>
+                </div>
+
+                <!-- Segment 2 -->
+                <div class="group border border-gray-200 rounded-lg p-5 hover:bg-blue-50 hover:border-blue-300 transition-all cursor-default relative overflow-hidden">
+                    <h3 class="font-bold text-blue-800 text-lg mb-2 flex items-center">
+                        <span class="w-6 h-6 rounded-full bg-blue-200 text-blue-800 flex items-center justify-center text-xs mr-2">2</span>
+                        Numeric Control (Vision)
+                    </h3>
+                    <p class="text-sm text-gray-600 mb-3 leading-relaxed">
+                        Processes the input from the vision sensor <code>%ID30</code> (Double Integer). It acts as the decision brain by comparing the detected numerical value to route the logic.
+                    </p>
+                    <div class="grid grid-cols-3 gap-2 text-center mt-2">
+                        <div class="bg-green-100 p-1 rounded border border-green-200">
+                            <div class="font-bold text-green-800 text-xs">VALUE 3</div>
+                            <div class="text-[10px] text-green-600">Green -> Sel[1]</div>
+                        </div>
+                        <div class="bg-blue-100 p-1 rounded border border-blue-200">
+                            <div class="font-bold text-blue-800 text-xs">VALUE 6</div>
+                            <div class="text-[10px] text-blue-600">Blue -> Sel[2]</div>
+                        </div>
+                        <div class="bg-gray-200 p-1 rounded border border-gray-300">
+                            <div class="font-bold text-gray-700 text-xs">VALUE 7</div>
+                            <div class="text-[10px] text-gray-600">Grey -> Sel[3]</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Segment 3 -->
+                <div class="group border border-gray-200 rounded-lg p-5 hover:bg-blue-50 hover:border-blue-300 transition-all cursor-default relative overflow-hidden">
+                    <h3 class="font-bold text-blue-800 text-lg mb-2 flex items-center">
+                        <span class="w-6 h-6 rounded-full bg-blue-200 text-blue-800 flex items-center justify-center text-xs mr-2">3</span>
+                        Activations (Mapping)
+                    </h3>
+                    <p class="text-sm text-gray-600 mb-3 leading-relaxed">
+                        This segment consolidates all internal logic requests into physical outputs. Instead of writing to the physical outputs (`%Q`) in multiple places (which causes conflicts), this segment collects all requests and activates the physical output once.
+                    </p>
+                    <code class="block text-xs bg-slate-800 text-green-400 p-2 rounded font-mono">
+                        #EntryConveyor[1] OR #EntryConveyor[2] OR ... <br>
+                        = %Q0.0 (Entry Conveyor Motor)
+                    </code>
+                </div>
+
+                <!-- Segment 4 -->
+                <div class="group border border-gray-200 rounded-lg p-5 hover:bg-blue-50 hover:border-blue-300 transition-all cursor-default relative overflow-hidden">
+                    <h3 class="font-bold text-blue-800 text-lg mb-2 flex items-center">
+                        <span class="w-6 h-6 rounded-full bg-blue-200 text-blue-800 flex items-center justify-center text-xs mr-2">4</span>
+                        Sorting Mechanism
+                    </h3>
+                    <p class="text-sm text-gray-600 mb-3 leading-relaxed">
+                        Executes the precise physical sequence using Timers (TON). Ensures the part stops before being sorted to prevent jams.
+                    </p>
+                    <ol class="list-decimal list-inside text-xs text-gray-500 space-y-1 font-mono bg-gray-50 p-3 rounded border border-gray-200">
+                        <li><span class="font-bold text-red-500">Stop Blade:</span> Activates for 1500ms (T#1S_500MS).</li>
+                        <li><span class="font-bold text-blue-500">Turn Sorter:</span> Activates after the Blade time expires.</li>
+                        <li><span class="font-bold text-slate-600">Belt Transfer:</span> The side belt turns on to move the part into the bin.</li>
+                    </ol>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-800 text-slate-400 py-6 text-center text-sm">
+        <p>Industrial Automation ITCJ</p>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- DATA & STATE ---
+        let systemState = {
+            running: false,
+            emergency: false,
+            counts: { green: 0, blue: 0, grey: 0 },
+            processingItem: false
+        };
+
+        // --- SIMULATION LOGIC ---
+
+        // UI Update Helper
+        function updateUI() {
+            const startLight = document.getElementById('light-start');
+            const stopLight = document.getElementById('light-stop');
+            const conveyor = document.getElementById('conveyor-main');
+            const totalCount = document.getElementById('total-count');
+
+            if (systemState.running) {
+                startLight.classList.add('on-green');
+                stopLight.classList.remove('on-red');
+                conveyor.classList.remove('stopped');
+            } else {
+                startLight.classList.remove('on-green');
+                stopLight.classList.add('on-red'); 
+                conveyor.classList.add('stopped');
+            }
+
+            if (systemState.emergency) {
+                stopLight.classList.add('on-red');
+                startLight.classList.remove('on-green');
+            }
+            
+            // Update Total Count
+            const count = systemState.counts.green + systemState.counts.blue + systemState.counts.grey;
+            totalCount.textContent = count;
+        }
+
+        // Button Listeners
+        document.getElementById('btn-start').addEventListener('click', () => {
+            if (!systemState.emergency) {
+                systemState.running = true;
+                updateUI();
+            } else {
+                alert("Emergency Stop Active! Release first.");
+            }
+        });
+
+        document.getElementById('btn-stop').addEventListener('click', () => {
+            systemState.running = false;
+            updateUI();
+        });
+        
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            if (!systemState.emergency) {
+                systemState.counts = { green: 0, blue: 0, grey: 0 };
+                systemState.running = false;
+                updateUI();
+            }
+        });
+
+        document.getElementById('btn-emergency').addEventListener('click', function() {
+            systemState.emergency = !systemState.emergency;
+            systemState.running = false;
+            this.classList.toggle('bg-red-800');
+            this.classList.toggle('animate-pulse');
+            if (systemState.emergency) this.textContent = "RELEASE EMERGENCY";
+            else this.textContent = "EMERGENCY STOP";
+            updateUI();
+        });
+
+        // Item Spawning & Animation Logic
+        function spawnItem(color) {
+            if (!systemState.running) return;
+            if (systemState.processingItem) return; // Simple debounce
+
+            systemState.processingItem = true;
+            const container = document.getElementById('items-container');
+            const item = document.createElement('div');
+            
+            // Item Styles
+            let bgClass = color === 'green' ? 'bg-green-500' : (color === 'blue' ? 'bg-blue-600' : 'bg-gray-500');
+            item.className = `absolute w-8 h-8 rounded shadow-md border border-white z-30 top-1/2 -mt-4 left-0 transition-all duration-[2000ms] linear ${bgClass}`;
+            container.appendChild(item);
+
+            // Animation Sequence
+            // 1. Move to Sensor (Left 25%)
+            setTimeout(() => {
+                item.style.left = '25%';
+                
+                // Sensor Detection Visuals
+                const indicator = document.getElementById('sensor-vision-indicator');
+                const val = color === 'green' ? 3 : (color === 'blue' ? 6 : 7);
+                indicator.textContent = `Sensor Code: ${val}`;
+                indicator.classList.remove('opacity-50');
+                indicator.classList.add('bg-yellow-100', 'font-bold');
+
+                // 2. Move to Stop Blade (Left 30%)
+                setTimeout(() => {
+                    item.style.left = '30%';
+                    // Activate Blade
+                    const blade = document.getElementById('stop-blade');
+                    blade.classList.remove('-translate-y-full', 'opacity-50');
+                    
+                    // Pause briefly (processing time)
+                    setTimeout(() => {
+                        blade.classList.add('-translate-y-full', 'opacity-50'); // Release blade
+                        indicator.textContent = "";
+                        indicator.classList.add('opacity-50');
+                        indicator.classList.remove('bg-yellow-100', 'font-bold');
+
+                        // 3. Move to Sorter
+                        let targetLeft = '100%'; // Default for grey (end)
+                        let targetSorterId = 'sorter-3';
+                        if (color === 'green') { targetLeft = '45%'; targetSorterId = 'sorter-1'; }
+                        if (color === 'blue') { targetLeft = '65%'; targetSorterId = 'sorter-2'; }
+
+                        item.style.left = targetLeft;
+
+                        setTimeout(() => {
+                            // Activate Sorter Visual
+                            const sorter = document.getElementById(targetSorterId);
+                            sorter.classList.remove('opacity-50');
+                            sorter.classList.add('bg-yellow-200'); // Active state
+                            
+                            // Move down (sorted)
+                            item.style.top = '150%';
+                            item.style.opacity = '0';
+
+                            // Update Counts
+                            systemState.counts[color]++;
+                            updateUI();
+                            systemState.processingItem = false;
+
+                            // Reset Sorter
+                            setTimeout(() => {
+                                sorter.classList.add('opacity-50');
+                                sorter.classList.remove('bg-yellow-200');
+                                item.remove();
+                            }, 500);
+
+                        }, 2000); // Travel time to sorter
+
+                    }, 1000); // Blade hold time
+
+                }, 1000); // Travel time to blade
+
+            }, 100); // Start move
+        }
+
+        // --- INIT ---
+        window.onload = () => {
+            const indicator = document.getElementById('sensor-vision-indicator');
+            indicator.textContent = "Sensor Ready";
+            updateUI(); // Set initial lights
+        };
+
+    </script>
+</body>
+</html>
